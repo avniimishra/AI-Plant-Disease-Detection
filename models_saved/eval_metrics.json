@@ -1,0 +1,17 @@
+{
+  "checkpoint_path": "C:/Users/AVNI/AI-Plant-Disease-Detection/models_saved/mobilenetv3_plant_disease.pth",
+  "data_dir": "C:/Users/AVNI/AI-Plant-Disease-Detection/data/processed",
+  "split": "test",
+  "device": "cpu",
+  "num_classes": 38,
+  "samples_evaluated": 160,
+  "batches_evaluated": 5,
+  "max_batches": 5,
+  "batch_size": 32,
+  "num_workers": 0,
+  "loss": 4.267333602905273,
+  "accuracy": 0.025,
+  "precision_macro": 0.026000000000000002,
+  "recall_macro": 0.0041269841269841265,
+  "f1_macro": 0.006797385620915033
+}
