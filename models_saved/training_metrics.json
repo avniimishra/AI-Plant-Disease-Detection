@@ -2,28 +2,50 @@
   "model_name": "mobilenetv3_large_100",
   "num_classes": 38,
   "device": "cpu",
-  "epochs": 1,
+  "epochs": 3,
   "batch_size": 32,
   "learning_rate": 0.001,
-  "max_batches": 5,
+  "max_batches": 50,
   "freeze_backbone": true,
   "parameter_counts": {
     "total": 4250710,
     "trainable": 48678
   },
-  "best_epoch": 1,
-  "best_val_accuracy": 0.0125,
+  "best_epoch": 3,
+  "best_val_accuracy": 0.5675,
   "history": [
     {
       "epoch": 1,
+      "lr": 0.00075,
+      "train_loss": 3.2053967094421387,
+      "train_accuracy": 0.18125,
+      "val_loss": 2.6091686844825746,
+      "val_accuracy": 0.296875,
+      "train_samples": 1600,
+      "val_samples": 1600,
+      "epoch_seconds": 85.046
+    },
+    {
+      "epoch": 2,
+      "lr": 0.0002500000000000001,
+      "train_loss": 2.0871709394454956,
+      "train_accuracy": 0.469375,
+      "val_loss": 1.8088025933504104,
+      "val_accuracy": 0.510625,
+      "train_samples": 1600,
+      "val_samples": 1600,
+      "epoch_seconds": 65.808
+    },
+    {
+      "epoch": 3,
       "lr": 0.0,
-      "train_loss": 4.072842168807983,
-      "train_accuracy": 0.03125,
-      "val_loss": 4.25371208190918,
-      "val_accuracy": 0.0125,
-      "train_samples": 160,
-      "val_samples": 160,
-      "epoch_seconds": 7.589
+      "train_loss": 1.672913715839386,
+      "train_accuracy": 0.589375,
+      "val_loss": 1.6488154274225235,
+      "val_accuracy": 0.5675,
+      "train_samples": 1600,
+      "val_samples": 1600,
+      "epoch_seconds": 64.33
     }
   ],
   "checkpoint_path": "C:/Users/AVNI/AI-Plant-Disease-Detection/models_saved/mobilenetv3_plant_disease.pth",
