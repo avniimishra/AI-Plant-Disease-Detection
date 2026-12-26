@@ -1,5 +1,15 @@
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import api, { getErrorMessage } from '../api/client.js'
 import { useAuth } from '../context/AuthContext.jsx'
+import {
+  formatClassName,
+  formatConfidence,
+  normalizePredictions,
+} from '../utils/predictions.js'
+
+const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const ACCEPT_ATTR = ACCEPTED_TYPES.join(',')
 
 function UploadIcon() {
   return (
@@ -15,9 +25,97 @@ function UploadIcon() {
   )
 }
 
+function Spinner() {
+  return (
+    <span
+      className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+      aria-hidden="true"
+    />
+  )
+}
+
 export default function DashboardPage() {
   const { user } = useAuth()
   const displayName = user?.full_name || user?.email || 'Grower'
+
+  const fileInputRef = useRef(null)
+  const previewUrlRef = useRef('')
+  const [file, setFile] = useState(null)
+  const [previewUrl, setPreviewUrl] = useState('')
+  const [dragging, setDragging] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [result, setResult] = useState(null)
+
+  useEffect(() => () => {
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
+  }, [])
+
+  const updatePreview = (url) => {
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
+    previewUrlRef.current = url || ''
+    setPreviewUrl(url || '')
+  }
+
+  const selectFile = (selected) => {
+    if (!selected) return
+    if (!ACCEPTED_TYPES.includes(selected.type)) {
+      setError('Please choose a JPEG, PNG, or WebP image.')
+      return
+    }
+    setError('')
+    setResult(null)
+    updatePreview(URL.createObjectURL(selected))
+    setFile(selected)
+  }
+
+  const handleInputChange = (event) => {
+    selectFile(event.target.files?.[0])
+    // Reset so choosing the same file again still fires onChange.
+    event.target.value = ''
+  }
+
+  const handleDrop = (event) => {
+    event.preventDefault()
+    setDragging(false)
+    if (loading) return
+    selectFile(event.dataTransfer.files?.[0])
+  }
+
+  const clearSelection = () => {
+    setFile(null)
+    updatePreview('')
+    setResult(null)
+    setError('')
+    setDragging(false)
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
+  const handleAnalyze = async () => {
+    if (!file || loading) return
+    setError('')
+    setResult(null)
+    setLoading(true)
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      // The shared client defaults to application/json; clear that header so
+      // the browser sends multipart/form-data with the proper boundary.
+      const { data } = await api.post('/predict', formData, {
+        headers: { 'Content-Type': undefined },
+      })
+      setResult({
+        filename: file.name,
+        predictions: normalizePredictions(data),
+      })
+    } catch (err) {
+      setError(getErrorMessage(err, 'Could not analyze the leaf image. Please try again.'))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const topPrediction = result?.predictions?.[0] ?? null
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
@@ -42,17 +140,201 @@ export default function DashboardPage() {
             </span>
             <div>
               <h2 className="text-lg font-semibold text-leaf-900">Disease Detection</h2>
-              <p className="text-sm text-slate-500">Image upload &amp; prediction coming next</p>
+              <p className="text-sm text-slate-500">Upload a leaf photo for AI disease prediction</p>
             </div>
           </div>
-          <div className="mt-5 flex min-h-[190px] flex-col items-center justify-center rounded-2xl border-2 border-dashed border-leaf-200 bg-leaf-50/50 px-6 py-8 text-center">
-            <p className="text-sm font-medium text-leaf-800">
-              Upload workspace ready for Day 10
-            </p>
-            <p className="mt-1 max-w-sm text-xs text-slate-500">
-              This placeholder will host the image picker, preview, and model prediction results.
-            </p>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept={ACCEPT_ATTR}
+            onChange={handleInputChange}
+            className="sr-only"
+            aria-label="Choose a leaf image"
+          />
+
+          <div
+            onDragOver={(event) => {
+              event.preventDefault()
+              if (!loading) setDragging(true)
+            }}
+            onDragLeave={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false)
+            }}
+            onDrop={handleDrop}
+            className={`mt-5 rounded-2xl border-2 border-dashed p-5 transition-colors ${
+              dragging ? 'border-leaf-500 bg-leaf-100/70' : 'border-leaf-200 bg-leaf-50/50'
+            }`}
+          >
+            {previewUrl && file ? (
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                <img
+                  src={previewUrl}
+                  alt="Selected leaf preview"
+                  className="h-40 w-full rounded-xl object-cover ring-1 ring-leaf-200 sm:w-44"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-leaf-600">
+                    Selected image
+                  </p>
+                  <p className="mt-1 truncate text-sm font-semibold text-leaf-900" title={file.name}>
+                    {file.name}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {(file.size / 1024).toFixed(1)} KB · JPEG, PNG, or WebP
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={handleAnalyze}
+                      disabled={loading}
+                      className="btn-primary"
+                    >
+                      {loading ? (
+                        <>
+                          <Spinner />
+                          Analyzing...
+                        </>
+                      ) : (
+                        'Analyze Leaf'
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={loading}
+                      className="btn-secondary"
+                    >
+                      Change image
+                    </button>
+                    <button
+                      type="button"
+                      onClick={clearSelection}
+                      disabled={loading}
+                      className="btn-secondary"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="flex min-h-[190px] flex-col items-center justify-center px-6 py-6 text-center">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-leaf-100">
+                  <UploadIcon />
+                </div>
+                <p className="mt-3 text-sm font-medium text-leaf-800">
+                  Drag &amp; drop a leaf image here
+                </p>
+                <p className="mt-1 max-w-sm text-xs text-slate-500">
+                  Accepted formats: JPEG, PNG, and WebP. Or pick a file from your device.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={loading}
+                  className="btn-secondary mt-4"
+                >
+                  Choose image
+                </button>
+              </div>
+            )}
           </div>
+
+          {loading && (
+            <div
+              role="status"
+              className="mt-4 flex items-center gap-3 rounded-xl border border-leaf-200 bg-leaf-50 px-4 py-3 text-sm font-medium text-leaf-800"
+            >
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-leaf-200 border-t-leaf-600" />
+              Analyzing...
+            </div>
+          )}
+
+          {error && (
+            <div
+              role="alert"
+              className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            >
+              {error}
+            </div>
+          )}
+
+          {result && (
+            <div className="mt-5 rounded-2xl border border-leaf-200 bg-leaf-50/60 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-widest text-leaf-700">
+                  Prediction results
+                </p>
+                <span className="max-w-[220px] truncate text-xs text-slate-500" title={result.filename}>
+                  {result.filename}
+                </span>
+              </div>
+
+              {topPrediction ? (
+                <>
+                  <div className="mt-3 rounded-xl border border-leaf-200 bg-white p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="rounded-full bg-leaf-100 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-leaf-800">
+                        Top prediction
+                      </span>
+                      <span className="text-2xl font-bold text-leaf-700">
+                        {formatConfidence(topPrediction.confidence)}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xl font-bold text-leaf-900">
+                      {formatClassName(topPrediction.className)}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Saved to your prediction history.
+                    </p>
+                  </div>
+
+                  <div className="mt-5">
+                    <h3 className="text-xs font-semibold uppercase tracking-widest text-leaf-700">
+                      Top {result.predictions.length} predictions
+                    </h3>
+                    <div className="mt-3 space-y-3">
+                      {result.predictions.map((item) => (
+                        <div key={`${item.rank}-${item.className}`}>
+                          <div className="flex items-baseline justify-between gap-3 text-sm">
+                            <span className="font-medium text-leaf-900">
+                              <span className="mr-2 text-xs font-semibold text-leaf-600">
+                                #{item.rank}
+                              </span>
+                              {formatClassName(item.className)}
+                            </span>
+                            <span className="shrink-0 font-semibold text-leaf-700">
+                              {formatConfidence(item.confidence)}
+                            </span>
+                          </div>
+                          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-leaf-100">
+                            <div
+                              className="h-full rounded-full bg-leaf-500 transition-all duration-300"
+                              style={{ width: `${Math.min(100, Math.max(0, item.percent))}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="mt-5 flex flex-wrap items-center gap-3">
+                    <Link to="/history" className="btn-primary">
+                      View saved record on /history
+                    </Link>
+                    <button type="button" onClick={clearSelection} className="btn-secondary">
+                      Scan another leaf
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p className="mt-3 text-sm text-slate-600">
+                  The prediction service did not return any results.
+                </p>
+              )}
+            </div>
+          )}
         </section>
 
         <section className="flex flex-col rounded-2xl border border-leaf-100 bg-white p-6 shadow-sm">

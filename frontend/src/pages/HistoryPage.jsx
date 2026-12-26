@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api, { getErrorMessage } from '../api/client.js'
+import { formatClassName, formatConfidence, formatTimestamp } from '../utils/predictions.js'
 
 export default function HistoryPage() {
   const [predictions, setPredictions] = useState([])
@@ -77,29 +78,41 @@ export default function HistoryPage() {
             </Link>
           </div>
         ) : (
-          <ul className="divide-y divide-leaf-100">
-            {predictions.map((item) => (
-              <li
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-0 last:pb-0"
-              >
-                <div>
-                  <p className="font-semibold text-leaf-900">
-                    {item.predicted_class || 'Unknown'}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {item.image_filename}
-                    {item.created_at ? ` · ${new Date(item.created_at).toLocaleString()}` : ''}
-                  </p>
-                </div>
-                <span className="rounded-full bg-leaf-100 px-3 py-1 text-xs font-semibold text-leaf-800">
-                  {typeof item.confidence === 'number'
-                    ? `${(item.confidence * 100).toFixed(1)}% confidence`
-                    : '—'}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-leaf-100 text-xs font-semibold uppercase tracking-wider text-leaf-700">
+                  <th className="py-3 pr-4">Image filename</th>
+                  <th className="py-3 pr-4">Predicted class</th>
+                  <th className="py-3 pr-4">Confidence</th>
+                  <th className="py-3">Timestamp</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-leaf-100">
+                {predictions.map((item) => (
+                  <tr key={item.id} className="transition-colors hover:bg-leaf-50/60">
+                    <td
+                      className="max-w-[220px] truncate py-4 pr-4 font-medium text-leaf-900"
+                      title={item.image_filename || ''}
+                    >
+                      {item.image_filename || '—'}
+                    </td>
+                    <td className="py-4 pr-4 font-semibold text-leaf-900">
+                      {formatClassName(item.predicted_class)}
+                    </td>
+                    <td className="py-4 pr-4">
+                      <span className="rounded-full bg-leaf-100 px-3 py-1 text-xs font-semibold text-leaf-800">
+                        {formatConfidence(item.confidence)}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap py-4 text-xs text-slate-500">
+                      {formatTimestamp(item.created_at)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </div>

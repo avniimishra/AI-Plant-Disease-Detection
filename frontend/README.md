@@ -24,5 +24,5 @@ By default, the app calls the FastAPI backend at `http://127.0.0.1:8000`. Set
 ## Routes
 
 - `/login`, `/register` — authentication (JWT stored in `localStorage`)
-- `/dashboard` — protected landing page (upload/prediction placeholder for Day 10)
+- `/dashboard` — protected landing page with leaf image upload, preview, and `POST /predict` results
 - `/history` — protected prediction history page (`GET /predictions`)
