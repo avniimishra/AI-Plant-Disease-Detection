@@ -1,14 +1,35 @@
 from __future__ import annotations
 
+import json
 import logging
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import ValidationError
 from PIL import UnidentifiedImageError
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
+from backend.app.auth import (
+    authenticate_user,
+    create_access_token,
+    get_current_user,
+    get_optional_current_user,
+    hash_password,
+)
+from backend.app.db.database import Base, engine, get_db
+from backend.app.db.models import PredictionRecord, User
 from backend.app.ml.predictor import PlantDiseasePredictor
+from backend.app.schemas import (
+    LoginRequest,
+    PredictionHistoryResponse,
+    Token,
+    UserCreate,
+    UserResponse,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +41,8 @@ def _load_predictor() -> PlantDiseasePredictor:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Create tables before serving requests (SQLite local dev / PostgreSQL prod).
+    Base.metadata.create_all(bind=engine)
     # Initialize once at startup so the model stays cached in memory on CPU.
     app.state.predictor = _load_predictor()
     app.state.model_loaded = True
@@ -50,8 +73,104 @@ def health() -> dict[str, Any]:
     return {"status": "ok", "model_loaded": bool(getattr(app.state, "model_loaded", False))}
 
 
+@app.post("/auth/register", response_model=UserResponse)
+def register(user_in: UserCreate, db: Session = Depends(get_db)) -> User:
+    email = user_in.email.strip().lower()
+    existing = db.query(User).filter(func.lower(User.email) == email).first()
+    if existing is not None:
+        raise HTTPException(status_code=400, detail="Email already registered")
+
+    user = User(
+        email=email,
+        full_name=user_in.full_name.strip(),
+        hashed_password=hash_password(user_in.password),
+    )
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="Email already registered") from exc
+    db.refresh(user)
+    return user
+
+
+@app.post(
+    "/auth/login",
+    response_model=Token,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {"schema": LoginRequest.model_json_schema()},
+                "application/x-www-form-urlencoded": {
+                    "schema": {
+                        "type": "object",
+                        "properties": {
+                            "username": {"type": "string", "format": "email"},
+                            "email": {"type": "string", "format": "email"},
+                            "password": {"type": "string"},
+                        },
+                        "required": ["password"],
+                    }
+                },
+            },
+        }
+    },
+)
+async def login(request: Request, db: Session = Depends(get_db)) -> Token:
+    content_type = (request.headers.get("content-type") or "").lower()
+    try:
+        if "application/json" in content_type:
+            login_data = LoginRequest.model_validate(await request.json())
+        else:
+            # Also accept OAuth2 form-encoded credentials (username or email + password)
+            # so the standard Bearer flow works with tokenUrl="/auth/login".
+            form = await request.form()
+            login_data = LoginRequest.model_validate(
+                {
+                    "email": form.get("username") or form.get("email"),
+                    "password": form.get("password"),
+                }
+            )
+    except (ValidationError, ValueError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail="Invalid login payload.") from exc
+
+    user = authenticate_user(db, login_data.email, login_data.password)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect email or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return Token(access_token=create_access_token({"sub": user.email}))
+
+
+@app.get("/auth/me", response_model=UserResponse)
+def read_current_user(current_user: User = Depends(get_current_user)) -> User:
+    return current_user
+
+
+@app.get("/predictions", response_model=list[PredictionHistoryResponse])
+def read_predictions(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[PredictionHistoryResponse]:
+    records = (
+        db.query(PredictionRecord)
+        .filter(PredictionRecord.user_id == current_user.id)
+        .order_by(PredictionRecord.created_at.desc(), PredictionRecord.id.desc())
+        .all()
+    )
+    return [PredictionHistoryResponse.from_record(record) for record in records]
+
+
 @app.post("/predict")
-async def predict(file: UploadFile = File(...)) -> dict[str, Any]:
+async def predict(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_optional_current_user),
+) -> dict[str, Any]:
     content_type = (file.content_type or "").lower()
     if not content_type.startswith("image/"):
         raise HTTPException(status_code=400, detail="Invalid file type. Please upload an image.")
@@ -76,5 +195,22 @@ async def predict(file: UploadFile = File(...)) -> dict[str, Any]:
     except Exception as exc:
         logger.exception("Prediction failed unexpectedly.")
         raise HTTPException(status_code=500, detail="Internal server error during prediction.") from exc
+
+    # Persist the prediction for authenticated users and anonymous uploads alike.
+    try:
+        predictions = result.get("predictions") or []
+        top_prediction = predictions[0] if predictions else {}
+        record = PredictionRecord(
+            user_id=current_user.id if current_user is not None else None,
+            image_filename=file.filename or "upload",
+            predicted_class=str(top_prediction.get("class_name", "")),
+            confidence=float(top_prediction.get("confidence", 0.0)),
+            top_k_json=json.dumps(predictions),
+        )
+        db.add(record)
+        db.commit()
+    except Exception:
+        logger.exception("Failed to save prediction record.")
+        db.rollback()
 
     return result
