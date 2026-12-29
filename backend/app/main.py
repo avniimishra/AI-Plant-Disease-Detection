@@ -23,7 +23,10 @@ from backend.app.auth import (
 from backend.app.db.database import Base, engine, get_db
 from backend.app.db.models import PredictionRecord, User
 from backend.app.ml.predictor import PlantDiseasePredictor
+from backend.app.rag.rag_engine import PlantDiseaseRAG
 from backend.app.schemas import (
+    AdvisoryRequest,
+    AdvisoryResponse,
     LoginRequest,
     PredictionHistoryResponse,
     Token,
@@ -39,6 +42,11 @@ def _load_predictor() -> PlantDiseasePredictor:
     return PlantDiseasePredictor(device="cpu")
 
 
+def _load_rag_engine() -> PlantDiseaseRAG:
+    """Load and return the RAG advisory engine (KB + TF-IDF index cached by caller)."""
+    return PlantDiseaseRAG()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Create tables before serving requests (SQLite local dev / PostgreSQL prod).
@@ -47,6 +55,10 @@ async def lifespan(app: FastAPI):
     app.state.predictor = _load_predictor()
     app.state.model_loaded = True
     logger.info("PlantDiseasePredictor loaded and ready.")
+    # Initialize RAG engine once at startup (lightweight TF-IDF index, no GPU).
+    app.state.rag_engine = _load_rag_engine()
+    app.state.rag_loaded = True
+    logger.info("PlantDiseaseRAG loaded and ready.")
     yield
 
 
@@ -68,9 +80,20 @@ def _get_predictor(app: FastAPI) -> PlantDiseasePredictor:
     return predictor
 
 
+def _get_rag_engine(app: FastAPI) -> PlantDiseaseRAG:
+    rag_engine = getattr(app.state, "rag_engine", None)
+    if rag_engine is None:
+        raise HTTPException(status_code=503, detail="RAG engine is not loaded.")
+    return rag_engine
+
+
 @app.get("/health")
 def health() -> dict[str, Any]:
-    return {"status": "ok", "model_loaded": bool(getattr(app.state, "model_loaded", False))}
+    return {
+        "status": "ok",
+        "model_loaded": bool(getattr(app.state, "model_loaded", False)),
+        "rag_loaded": bool(getattr(app.state, "rag_loaded", False)),
+    }
 
 
 @app.post("/auth/register", response_model=UserResponse)
@@ -214,3 +237,21 @@ async def predict(
         db.rollback()
 
     return result
+
+
+@app.post("/advisory", response_model=AdvisoryResponse)
+def advisory(request: AdvisoryRequest) -> AdvisoryResponse:
+    """Return a grounded, RAG-based plant disease advisory from the curated KB."""
+    rag_engine = _get_rag_engine(app)
+    try:
+        result = rag_engine.generate_advisory(
+            disease_class=request.disease_class,
+            question=request.question,
+            top_k=request.top_k,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception:
+        logger.exception("Advisory generation failed unexpectedly.")
+        raise HTTPException(status_code=500, detail="Internal server error during advisory generation.")
+    return AdvisoryResponse(**result)

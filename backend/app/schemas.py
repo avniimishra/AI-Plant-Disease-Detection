@@ -75,3 +75,16 @@ class PredictionHistoryResponse(BaseModel):
             top_k=top_k,
             created_at=record.created_at,
         )
+
+
+class AdvisoryRequest(BaseModel):
+    disease_class: str = Field(min_length=1, description="Predicted disease class name (e.g., Tomato___Early_blight)")
+    question: str | None = Field(default=None, description="Optional follow-up question from the user")
+    top_k: int = Field(default=2, ge=1, description="Number of knowledge-base entries to retrieve")
+
+
+class AdvisoryResponse(BaseModel):
+    disease_class: str
+    answer: str
+    sources: list[dict[str, Any]] = Field(default_factory=list)
+    retrieval_scores: list[dict[str, Any]] = Field(default_factory=list)
