@@ -27,6 +27,8 @@ from backend.app.rag.rag_engine import PlantDiseaseRAG
 from backend.app.schemas import (
     AdvisoryRequest,
     AdvisoryResponse,
+    ChatRequest,
+    ChatResponse,
     LoginRequest,
     PredictionHistoryResponse,
     Token,
@@ -255,3 +257,27 @@ def advisory(request: AdvisoryRequest) -> AdvisoryResponse:
         logger.exception("Advisory generation failed unexpectedly.")
         raise HTTPException(status_code=500, detail="Internal server error during advisory generation.")
     return AdvisoryResponse(**result)
+
+
+@app.post("/chat", response_model=ChatResponse)
+def chat(request: ChatRequest) -> ChatResponse:
+    """Conversational, KB-grounded plant-disease assistant (local RAG, no paid API)."""
+    rag_engine = _get_rag_engine(app)
+    try:
+        result = rag_engine.chat(
+            message=request.message,
+            disease_class=request.disease_class,
+            history=[m.model_dump() for m in request.history],
+            top_k=2,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception:
+        logger.exception("Chat generation failed unexpectedly.")
+        raise HTTPException(status_code=500, detail="Internal server error during chat generation.")
+    return ChatResponse(
+        reply=result["reply"],
+        disease_class=result.get("disease_class"),
+        sources=result.get("sources", []),
+        suggested_questions=result.get("suggested_questions", []),
+    )

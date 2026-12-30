@@ -328,3 +328,203 @@ class PlantDiseaseRAG:
             "sources": sources,
             "retrieval_scores": scores,
         }
+
+    # -------------------- Chat (conversational, KB-grounded) --------------------
+
+    _INTENT_KEYWORDS = {
+        "symptoms": ("symptom", "sign", "look like", "identify", "spot", "lesion", "appear", "recognize", "detect"),
+        "causes": ("cause", "why", "reason", "how did", "where does", "spread", "pathogen", "fungus", "bacteria", "virus", "pest"),
+        "organic_treatment": ("organic", "natural", "home remedy", "homemade", "bio", "non-chemical", "neem", "compost"),
+        "chemical_treatment": ("chemical", "pesticide", "fungicide", "spray", "insecticide", "bactericide", "medicine", "curative"),
+        "prevention": ("prevent", "avoid", "protect", "stop", "future", "management", "control long term", "resistant"),
+    }
+
+    _SUGGESTIONS_BY_INTENT = {
+        "symptoms": [
+            "What organic treatments can I use?",
+            "How can I prevent this from spreading?",
+            "What causes this disease?",
+        ],
+        "causes": [
+            "What are the common symptoms?",
+            "How do I treat it organically?",
+            "How can I prevent it next season?",
+        ],
+        "organic_treatment": [
+            "Are there chemical treatment options?",
+            "How can I prevent this disease?",
+            "What symptoms should I watch for?",
+        ],
+        "chemical_treatment": [
+            "What organic options are available?",
+            "What safety precautions should I take?",
+            "How can I prevent recurrence?",
+        ],
+        "prevention": [
+            "What are the early symptoms to watch for?",
+            "What organic treatments help if it appears?",
+            "What causes this disease to develop?",
+        ],
+        "overview": [
+            "What are the symptoms of this disease?",
+            "What organic treatments do you recommend?",
+            "How can I prevent this in the future?",
+        ],
+    }
+
+    def _detect_intent(self, message: str) -> str:
+        msg = (message or "").lower()
+        scores = {k: 0 for k in self._INTENT_KEYWORDS}
+        for intent, keywords in self._INTENT_KEYWORDS.items():
+            for kw in keywords:
+                if kw in msg:
+                    scores[intent] += 1
+        best_intent = max(scores, key=lambda k: scores[k])
+        if scores[best_intent] <= 0:
+            return "overview"
+        return best_intent
+
+    def _resolve_chat_disease(self, message, disease_class=None, history=None):
+        if disease_class and self.get_entry(disease_class):
+            return disease_class
+        if disease_class and disease_class.strip():
+            normalized = _normalize_key(disease_class)
+            for e in self.entries:
+                if _normalize_key(str(e.get("disease_key", ""))) == normalized:
+                    return str(e.get("disease_key"))
+
+        text_blobs = [message or ""]
+        for item in (history or [])[-6:]:
+            if isinstance(item, dict):
+                text_blobs.append(str(item.get("content", "")))
+        haystack = _normalize_key(" ".join(text_blobs))
+        for entry in sorted(self.entries, key=lambda e: len(str(e.get("disease_key", ""))), reverse=True):
+            key = str(entry.get("disease_key", ""))
+            if not key or key == "__general__":
+                continue
+            key_norm = _normalize_key(key)
+            name_norm = _normalize_key(str(entry.get("disease_name", "")))
+            crop_norm = _normalize_key(str(entry.get("crop", "")))
+            if key_norm and key_norm in haystack:
+                return key
+            if name_norm and len(name_norm) >= 4 and name_norm in haystack:
+                return key
+            combined = _normalize_key(f"{crop_norm} {name_norm}")
+            if combined and len(combined) >= 6 and combined in haystack:
+                return key
+        return disease_class.strip() if disease_class and disease_class.strip() else None
+
+    @staticmethod
+    def _as_bullets(items, limit=6):
+        if not isinstance(items, list) or not items:
+            return "- Not available in the local knowledge base."
+        picked = [str(x) for x in items[:limit]]
+        return "\n".join(f"- {x}" for x in picked)
+
+    def _chat_answer(self, entry, intent, message):
+        crop = str(entry.get("crop", "Plant"))
+        disease_name = str(entry.get("disease_name", "this condition"))
+        key = str(entry.get("disease_key", ""))
+        is_healthy = "healthy" in key.lower() or "healthy" in disease_name.lower()
+        is_general = key == "__general__"
+
+        intro = f"For **{crop} - {disease_name}** ({key}):"
+        if is_general:
+            intro = (
+                "I couldn't match a specific disease entry with confidence, so here is grounded general guidance "
+                "from the local knowledge base."
+            )
+        elif is_healthy:
+            intro = f"Good news - **{crop} - {disease_name}** looks healthy. No disease treatment is needed."
+
+        if intent == "symptoms":
+            body = "Here are the key symptoms to look for:\n" + self._as_bullets(entry.get("symptoms"))
+            tip = "Tip: compare symptoms on multiple leaves and check the underside of leaves too."
+        elif intent == "causes":
+            body = "Likely causes and risk factors:\n" + self._as_bullets(entry.get("causes"))
+            tip = "Understanding the cause helps you target the right prevention and treatment."
+        elif intent == "organic_treatment":
+            body = "Organic / low-impact treatment options:\n" + self._as_bullets(entry.get("organic_treatment"))
+            tip = "Start with cultural controls (sanitation, airflow, watering) and use labeled organic products only as needed."
+        elif intent == "chemical_treatment":
+            body = "Chemical treatment options (use only when appropriate):\n" + self._as_bullets(entry.get("chemical_treatment"))
+            tip = "Always follow the product label and local regulations, and rotate modes of action to reduce resistance."
+        elif intent == "prevention":
+            body = "Prevention and management tips:\n" + self._as_bullets(entry.get("prevention"))
+            tip = "Prevention is most effective when combined with regular scouting."
+        else:
+            parts = [
+                "Here's a quick overview grounded in the local knowledge base:",
+                "",
+                "**Symptoms**",
+                self._as_bullets(entry.get("symptoms"), limit=4),
+                "",
+                "**Causes / risk factors**",
+                self._as_bullets(entry.get("causes"), limit=4),
+                "",
+                "**Organic treatment**",
+                self._as_bullets(entry.get("organic_treatment"), limit=4),
+                "",
+                "**Chemical treatment**",
+                self._as_bullets(entry.get("chemical_treatment"), limit=3),
+                "",
+                "**Prevention**",
+                self._as_bullets(entry.get("prevention"), limit=4),
+            ]
+            body = "\n".join(parts)
+            tip = "Ask me about symptoms, causes, organic treatment, chemical treatment, or prevention for more detail."
+
+        safety = (
+            "Safety note: confirm the diagnosis before applying chemicals, follow label directions, and consult local "
+            "agricultural extension for region-specific advice."
+        )
+        return "\n\n".join([intro, body, tip, safety]).strip()
+
+    def _suggested_questions(self, intent, entry):
+        base = list(self._SUGGESTIONS_BY_INTENT.get(intent, self._SUGGESTIONS_BY_INTENT["overview"]))
+        disease_name = str(entry.get("disease_name", "")).strip()
+        key = str(entry.get("disease_key", ""))
+        if key == "__general__":
+            return [
+                "Which crop and disease should I look up?",
+                "What are common signs of fungal leaf disease?",
+                "How can I prevent plant diseases organically?",
+            ]
+        if intent != "symptoms" and disease_name and "healthy" not in disease_name.lower():
+            base[0] = f"What are the symptoms of {disease_name}?"
+        return base[:3]
+
+    def chat(self, message, disease_class=None, history=None, top_k=2):
+        # Conversational, KB-grounded chat response (local, no paid API).
+        message = (message or "").strip()
+        if not message:
+            raise ValueError("message is required")
+
+        resolved_class = self._resolve_chat_disease(message=message, disease_class=disease_class, history=history)
+        query = f"{_readable_query(resolved_class or '')} {message}".strip()
+        retrieved = self.retrieve(query=query, disease_class=resolved_class, top_k=top_k)
+
+        primary = retrieved[0].entry if retrieved else (self._entries_by_key.get("__general__") or {})
+        intent = self._detect_intent(message)
+        reply = self._chat_answer(primary, intent=intent, message=message)
+
+        sources = []
+        for r in retrieved:
+            e = r.entry
+            sources.append(
+                {
+                    "disease_key": e.get("disease_key"),
+                    "crop": e.get("crop"),
+                    "disease_name": e.get("disease_name"),
+                    "score": r.score,
+                }
+            )
+
+        return {
+            "reply": reply,
+            "disease_class": str(primary.get("disease_key") or resolved_class or "") or None,
+            "sources": sources,
+            "suggested_questions": self._suggested_questions(intent, primary),
+            "intent": intent,
+        }
+

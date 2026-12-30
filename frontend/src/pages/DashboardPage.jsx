@@ -319,13 +319,28 @@ export default function DashboardPage() {
                     </div>
                   </div>
 
-                  <div className="mt-5 flex flex-wrap items-center gap-3">
-                    <Link to="/history" className="btn-primary">
-                      View saved record on /history
-                    </Link>
-                    <button type="button" onClick={clearSelection} className="btn-secondary">
-                      Scan another leaf
-                    </button>
+                  <div className="mt-5 rounded-xl border border-leaf-200 bg-white p-4">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-leaf-700">
+                      Next step
+                    </p>
+                    <p className="mt-1 text-sm text-slate-600">
+                      Get a grounded explanation and treatment plan for this prediction from the AI assistant.
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                      <Link
+                        to="/assistant"
+                        state={{ diseaseClass: topPrediction.className }}
+                        className="btn-primary"
+                      >
+                        Ask AI Assistant About This Disease
+                      </Link>
+                      <Link to="/history" className="btn-secondary">
+                        View history
+                      </Link>
+                      <button type="button" onClick={clearSelection} className="btn-secondary">
+                        Scan another leaf
+                      </button>
+                    </div>
                   </div>
                 </>
               ) : (

@@ -63,6 +63,9 @@ export default function Navbar() {
               <NavLink to="/dashboard" className={navLinkClass}>
                 Dashboard
               </NavLink>
+              <NavLink to="/assistant" className={navLinkClass}>
+                AI Assistant
+              </NavLink>
               <NavLink to="/history" className={navLinkClass}>
                 History
               </NavLink>
