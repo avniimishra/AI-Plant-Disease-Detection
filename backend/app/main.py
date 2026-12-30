@@ -7,6 +7,7 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
 from PIL import UnidentifiedImageError
 from sqlalchemy import func
@@ -35,6 +36,7 @@ from backend.app.schemas import (
     UserCreate,
     UserResponse,
 )
+from backend.app.services.report_generator import generate_prediction_report
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +74,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Content-Disposition"],
 )
 
 
@@ -222,6 +225,7 @@ async def predict(
         raise HTTPException(status_code=500, detail="Internal server error during prediction.") from exc
 
     # Persist the prediction for authenticated users and anonymous uploads alike.
+    # Include the saved record ID in the response so the UI can download a report immediately.
     try:
         predictions = result.get("predictions") or []
         top_prediction = predictions[0] if predictions else {}
@@ -234,6 +238,15 @@ async def predict(
         )
         db.add(record)
         db.commit()
+        db.refresh(record)
+        result["record_id"] = record.id
+        result["record"] = {
+            "id": record.id,
+            "image_filename": record.image_filename,
+            "predicted_class": record.predicted_class,
+            "confidence": record.confidence,
+            "created_at": record.created_at.isoformat() if record.created_at else None,
+        }
     except Exception:
         logger.exception("Failed to save prediction record.")
         db.rollback()
@@ -281,3 +294,36 @@ def chat(request: ChatRequest) -> ChatResponse:
         sources=result.get("sources", []),
         suggested_questions=result.get("suggested_questions", []),
     )
+
+
+@app.get("/predictions/{prediction_id}/report")
+def download_prediction_report(
+    prediction_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> StreamingResponse:
+    """Generate and download a PDF diagnostic report for a saved prediction."""
+    record = (
+        db.query(PredictionRecord)
+        .filter(PredictionRecord.id == prediction_id, PredictionRecord.user_id == current_user.id)
+        .first()
+    )
+    if record is None:
+        raise HTTPException(status_code=404, detail="Prediction not found.")
+
+    rag_engine = _get_rag_engine(app)
+    try:
+        advisory = rag_engine.generate_advisory(disease_class=record.predicted_class, top_k=1)
+    except Exception:
+        logger.exception("Failed to generate advisory for report (prediction_id=%s).", prediction_id)
+        advisory = None
+
+    try:
+        pdf_buffer = generate_prediction_report(record=record, user=current_user, advisory=advisory)
+    except Exception as exc:
+        logger.exception("Failed to generate PDF report (prediction_id=%s).", prediction_id)
+        raise HTTPException(status_code=500, detail="Failed to generate report.") from exc
+
+    filename = f"plantguard_report_{record.id}.pdf"
+    headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
+    return StreamingResponse(pdf_buffer, media_type="application/pdf", headers=headers)

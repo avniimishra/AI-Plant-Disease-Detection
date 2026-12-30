@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api, { getErrorMessage } from '../api/client.js'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -34,6 +34,40 @@ function Spinner() {
   )
 }
 
+function StatCard({ label, value, hint, tone = 'leaf' }) {
+  const toneClasses = {
+    leaf: 'bg-leaf-50 text-leaf-700 ring-leaf-100',
+    amber: 'bg-amber-50 text-amber-700 ring-amber-100',
+    slate: 'bg-slate-50 text-slate-700 ring-slate-100',
+  }
+  return (
+    <div className="rounded-2xl border border-leaf-100 bg-white p-5 shadow-sm">
+      <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">{label}</p>
+      <p className="mt-2 text-3xl font-bold tracking-tight text-leaf-900">{value}</p>
+      <p
+        className={`mt-3 inline-flex rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ${toneClasses[tone] || toneClasses.leaf}`}
+      >
+        {hint}
+      </p>
+    </div>
+  )
+}
+
+function isHealthyClass(name) {
+  return typeof name === 'string' && name.toLowerCase().includes('healthy')
+}
+
+function triggerBlobDownload(blob, filename) {
+  const url = window.URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.URL.revokeObjectURL(url)
+}
+
 export default function DashboardPage() {
   const { user } = useAuth()
   const displayName = user?.full_name || user?.email || 'Grower'
@@ -46,6 +80,29 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState(null)
+
+  const [history, setHistory] = useState([])
+  const [historyLoading, setHistoryLoading] = useState(true)
+  const [historyError, setHistoryError] = useState('')
+  const [downloadingReport, setDownloadingReport] = useState(false)
+  const [reportError, setReportError] = useState('')
+
+  const loadHistory = async () => {
+    setHistoryLoading(true)
+    setHistoryError('')
+    try {
+      const { data } = await api.get('/predictions')
+      setHistory(Array.isArray(data) ? data : [])
+    } catch (err) {
+      setHistoryError(getErrorMessage(err, 'Could not load scan summary.'))
+    } finally {
+      setHistoryLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadHistory()
+  }, [])
 
   useEffect(() => () => {
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
@@ -64,6 +121,7 @@ export default function DashboardPage() {
       return
     }
     setError('')
+    setReportError('')
     setResult(null)
     updatePreview(URL.createObjectURL(selected))
     setFile(selected)
@@ -87,6 +145,7 @@ export default function DashboardPage() {
     updatePreview('')
     setResult(null)
     setError('')
+    setReportError('')
     setDragging(false)
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
@@ -94,6 +153,7 @@ export default function DashboardPage() {
   const handleAnalyze = async () => {
     if (!file || loading) return
     setError('')
+    setReportError('')
     setResult(null)
     setLoading(true)
     try {
@@ -107,7 +167,11 @@ export default function DashboardPage() {
       setResult({
         filename: file.name,
         predictions: normalizePredictions(data),
+        recordId: data?.record_id ?? data?.record?.id ?? null,
+        predictedClass: data?.predictions?.[0]?.class_name || data?.record?.predicted_class || '',
       })
+      // Refresh KPI cards after a successful scan/save.
+      loadHistory()
     } catch (err) {
       setError(getErrorMessage(err, 'Could not analyze the leaf image. Please try again.'))
     } finally {
@@ -115,7 +179,46 @@ export default function DashboardPage() {
     }
   }
 
+  const handleDownloadReport = async (recordId, filenameHint) => {
+    if (!recordId || downloadingReport) return
+    setReportError('')
+    setDownloadingReport(true)
+    try {
+      const response = await api.get(`/predictions/${recordId}/report`, {
+        responseType: 'blob',
+      })
+      const contentDisposition = response.headers?.['content-disposition'] || ''
+      const match = contentDisposition.match(/filename="?([^";]+)"?/i)
+      const filename = match?.[1] || filenameHint || `plantguard_report_${recordId}.pdf`
+      triggerBlobDownload(response.data, filename)
+    } catch (err) {
+      // When responseType is blob, error payloads may also be blobs.
+      const blobDetail = err?.response?.data
+      if (blobDetail instanceof Blob && blobDetail.type.includes('application/json')) {
+        try {
+          const text = await blobDetail.text()
+          const parsed = JSON.parse(text)
+          setReportError(parsed?.detail || 'Could not download the PDF report.')
+          return
+        } catch {
+          // fall through
+        }
+      }
+      setReportError(getErrorMessage(err, 'Could not download the PDF report.'))
+    } finally {
+      setDownloadingReport(false)
+    }
+  }
+
   const topPrediction = result?.predictions?.[0] ?? null
+
+  const stats = useMemo(() => {
+    const total = history.length
+    const healthy = history.filter((item) => isHealthyClass(item.predicted_class)).length
+    const issues = total - healthy
+    const recent = history[0] || null
+    return { total, healthy, issues, recent }
+  }, [history])
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
@@ -128,9 +231,47 @@ export default function DashboardPage() {
         </h1>
         <p className="mt-2 max-w-xl text-sm text-leaf-50 sm:text-base">
           AI Plant Disease Detection helps you spot crop issues early. Upload a leaf photo to get a
-          prediction and treatment guidance.
+          prediction, grounded guidance, and a downloadable diagnostic report.
         </p>
       </div>
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Total Scans"
+          value={historyLoading ? '...' : stats.total}
+          hint="All saved predictions"
+          tone="leaf"
+        />
+        <StatCard
+          label="Healthy Scans"
+          value={historyLoading ? '...' : stats.healthy}
+          hint="Detected as healthy"
+          tone="leaf"
+        />
+        <StatCard
+          label="Issues Detected"
+          value={historyLoading ? '...' : stats.issues}
+          hint="Needs attention"
+          tone="amber"
+        />
+        <StatCard
+          label="Recent Scan"
+          value={
+            historyLoading
+              ? '...'
+              : stats.recent
+                ? formatClassName(stats.recent.predicted_class).split(' ').slice(0, 3).join(' ')
+                : 'None'
+          }
+          hint={stats.recent ? formatConfidence(stats.recent.confidence) : 'No scans yet'}
+          tone="slate"
+        />
+      </div>
+      {historyError && (
+        <p className="mt-3 text-sm text-amber-700" role="status">
+          {historyError}
+        </p>
+      )}
 
       <div className="mt-6 grid gap-5 md:grid-cols-3">
         <section className="rounded-2xl border border-leaf-100 bg-white p-6 shadow-sm md:col-span-2">
@@ -181,7 +322,7 @@ export default function DashboardPage() {
                     {file.name}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    {(file.size / 1024).toFixed(1)} KB · JPEG, PNG, or WebP
+                    {(file.size / 1024).toFixed(1)} KB - JPEG, PNG, or WebP
                   </p>
                   <div className="mt-4 flex flex-wrap gap-2">
                     <button
@@ -286,8 +427,20 @@ export default function DashboardPage() {
                       {formatClassName(topPrediction.className)}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      Saved to your prediction history.
+                      {result.recordId ? 'Saved to your prediction history.' : 'Prediction complete.'}
                     </p>
+                    {result.recordId && (
+                      <div className="mt-4">
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadReport(result.recordId, `plantguard_report_${result.recordId}.pdf`)}
+                          disabled={downloadingReport}
+                          className="btn-primary"
+                        >
+                          {downloadingReport ? 'Preparing PDF...' : 'Download PDF Report'}
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   <div className="mt-5">
@@ -321,18 +474,23 @@ export default function DashboardPage() {
 
                   <div className="mt-5 rounded-xl border border-leaf-200 bg-white p-4">
                     <p className="text-xs font-semibold uppercase tracking-widest text-leaf-700">
-                      Next step
+                      Next steps
                     </p>
                     <p className="mt-1 text-sm text-slate-600">
-                      Get a grounded explanation and treatment plan for this prediction from the AI assistant.
+                      Ask the AI assistant for grounded treatment guidance, or review your past scans.
                     </p>
                     <div className="mt-3 flex flex-wrap items-center gap-3">
+                      {!result.recordId && (
+                        <span className="text-xs text-slate-500">
+                          Sign in and run a saved scan to download a PDF report.
+                        </span>
+                      )}
                       <Link
                         to="/assistant"
                         state={{ diseaseClass: topPrediction.className }}
-                        className="btn-primary"
+                        className="btn-secondary"
                       >
-                        Ask AI Assistant About This Disease
+                        Ask AI Assistant
                       </Link>
                       <Link to="/history" className="btn-secondary">
                         View history
@@ -341,6 +499,11 @@ export default function DashboardPage() {
                         Scan another leaf
                       </button>
                     </div>
+                    {reportError && (
+                      <p className="mt-3 text-sm text-red-700" role="alert">
+                        {reportError}
+                      </p>
+                    )}
                   </div>
                 </>
               ) : (
@@ -359,9 +522,17 @@ export default function DashboardPage() {
             <Link to="/history" className="btn-secondary justify-start">
               View prediction history
             </Link>
-            <span className="rounded-xl bg-leaf-50 px-3 py-2.5 text-xs text-leaf-800">
-              Signed in as {user?.email}
-            </span>
+            <Link to="/assistant" className="btn-secondary justify-start">
+              Open AI assistant
+            </Link>
+            <div className="rounded-xl bg-leaf-50 px-3 py-3 text-xs text-leaf-800">
+              <p className="font-semibold">Signed in as</p>
+              <p className="mt-1 break-all text-leaf-700">{user?.email}</p>
+            </div>
+            <div className="rounded-xl border border-leaf-100 bg-white px-3 py-3 text-xs text-slate-600">
+              <p className="font-semibold text-leaf-900">Tip</p>
+              <p className="mt-1">Download a PDF report after each scan to share results with agronomists or keep records.</p>
+            </div>
           </div>
         </section>
       </div>
