@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { getErrorMessage } from '../api/client.js'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -30,15 +30,15 @@ export default function LoginPage() {
 
   return (
     <div className="mx-auto flex min-h-[calc(100vh-74px)] max-w-md flex-col justify-center px-4 py-10">
-      <div className="rounded-2xl border border-leaf-100 bg-white p-7 shadow-sm sm:p-8">
+      <div className="rounded-2xl border border-leaf-100 bg-white p-7 shadow-sm dark:border-white/10 dark:bg-[#16241b] sm:p-8">
         <div className="mb-6 text-center">
-          <p className="text-xs font-semibold uppercase tracking-widest text-leaf-600">
+          <p className="text-xs font-semibold uppercase tracking-widest text-leaf-600 dark:text-leaf-400">
             PlantGuard AI
           </p>
-          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-leaf-900">
+          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-leaf-900 dark:text-leaf-50">
             Welcome back
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Sign in to detect plant diseases and review your history.
           </p>
         </div>
@@ -46,7 +46,7 @@ export default function LoginPage() {
         {error && (
           <div
             role="alert"
-            className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
           >
             {error}
           </div>
@@ -90,9 +90,9 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-500">
+        <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
           New to PlantGuard AI?{' '}
-          <Link to="/register" className="font-semibold text-leaf-700 hover:underline">
+          <Link to="/register" className="font-semibold text-leaf-700 hover:underline dark:text-leaf-300">
             Create an account
           </Link>
         </p>

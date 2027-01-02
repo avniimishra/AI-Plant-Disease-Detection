@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+﻿import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api, { getErrorMessage } from '../api/client.js'
 import { formatClassName, formatConfidence, formatTimestamp } from '../utils/predictions.js'
@@ -86,13 +86,13 @@ export default function HistoryPage() {
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-leaf-600">
+          <p className="text-xs font-semibold uppercase tracking-widest text-leaf-600 dark:text-leaf-400">
             PlantGuard AI
           </p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-leaf-900">
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-leaf-900 dark:text-leaf-50">
             Prediction History
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Review your past leaf scans, filter results, and download PDF diagnostic reports.
           </p>
         </div>
@@ -101,14 +101,14 @@ export default function HistoryPage() {
         </Link>
       </div>
 
-      <section className="mt-6 rounded-2xl border border-leaf-100 bg-white p-6 shadow-sm">
+      <section className="mt-6 rounded-2xl border border-leaf-100 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#16241b]">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="w-full max-w-md">
             <label htmlFor="history-search" className="sr-only">
               Filter by disease name or filename
             </label>
             <div className="relative">
-              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
+              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400 dark:text-slate-500">
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden="true">
                   <path d="m21 21-4.3-4.3m1.8-5.2a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
                 </svg>
@@ -119,37 +119,37 @@ export default function HistoryPage() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Filter by disease or filename..."
-                className="w-full rounded-xl border border-leaf-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-800 outline-none ring-leaf-300 placeholder:text-slate-400 focus:ring-2"
+                className="w-full rounded-xl border border-leaf-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-800 outline-none ring-leaf-300 placeholder:text-slate-400 focus:ring-2 dark:border-white/10 dark:bg-[#121d16] dark:text-slate-100 dark:placeholder:text-slate-500 dark:ring-leaf-700"
               />
             </div>
           </div>
           {!loading && !error && (
-            <p className="text-xs text-slate-500">
-              Showing <span className="font-semibold text-leaf-700">{filtered.length}</span> of{' '}
-              <span className="font-semibold text-leaf-700">{predictions.length}</span> scans
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Showing <span className="font-semibold text-leaf-700 dark:text-leaf-300">{filtered.length}</span> of{' '}
+              <span className="font-semibold text-leaf-700 dark:text-leaf-300">{predictions.length}</span> scans
             </p>
           )}
         </div>
 
         {downloadError && (
-          <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
             {downloadError}
           </div>
         )}
 
         <div className="mt-5">
           {loading ? (
-            <div className="flex items-center justify-center gap-3 py-14 text-sm font-medium text-leaf-700">
-              <span className="h-5 w-5 animate-spin rounded-full border-2 border-leaf-200 border-t-leaf-600" />
+            <div className="flex items-center justify-center gap-3 py-14 text-sm font-medium text-leaf-700 dark:text-leaf-300">
+              <span className="h-5 w-5 animate-spin rounded-full border-2 border-leaf-200 border-t-leaf-600 dark:border-white/10 dark:border-t-leaf-400" />
               Loading history...
             </div>
           ) : error ? (
-            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
               {error}
             </div>
           ) : predictions.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-leaf-200 bg-leaf-50/40 px-6 py-14 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-leaf-100 text-leaf-700">
+            <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-leaf-200 bg-leaf-50/40 px-6 py-14 text-center dark:border-white/10 dark:bg-white/[0.02]">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-leaf-100 text-leaf-700 dark:bg-leaf-900/40 dark:text-leaf-300">
                 <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" aria-hidden="true">
                   <path
                     d="M12 8v4l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
@@ -160,8 +160,8 @@ export default function HistoryPage() {
                   />
                 </svg>
               </div>
-              <h2 className="mt-4 text-lg font-semibold text-leaf-900">No predictions yet</h2>
-              <p className="mt-1 max-w-sm text-sm text-slate-500">
+              <h2 className="mt-4 text-lg font-semibold text-leaf-900 dark:text-leaf-50">No predictions yet</h2>
+              <p className="mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">
                 Once you upload a leaf image and run a detection, your results will appear here.
               </p>
               <Link to="/dashboard" className="btn-primary mt-5">
@@ -169,9 +169,9 @@ export default function HistoryPage() {
               </Link>
             </div>
           ) : filtered.length === 0 ? (
-            <div className="rounded-2xl border border-leaf-100 bg-leaf-50/40 px-6 py-10 text-center">
-              <p className="text-sm font-medium text-leaf-900">No scans match your filter.</p>
-              <p className="mt-1 text-sm text-slate-500">Try a different disease name or filename.</p>
+            <div className="rounded-2xl border border-leaf-100 bg-leaf-50/40 px-6 py-10 text-center dark:border-white/10 dark:bg-white/[0.02]">
+              <p className="text-sm font-medium text-leaf-900 dark:text-leaf-50">No scans match your filter.</p>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Try a different disease name or filename.</p>
               <button type="button" onClick={() => setQuery('')} className="btn-secondary mt-4">
                 Clear filter
               </button>
@@ -180,7 +180,7 @@ export default function HistoryPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b border-leaf-100 text-xs font-semibold uppercase tracking-wider text-leaf-700">
+                  <tr className="border-b border-leaf-100 text-xs font-semibold uppercase tracking-wider text-leaf-700 dark:border-white/10 dark:text-leaf-300">
                     <th className="py-3 pr-4">Image filename</th>
                     <th className="py-3 pr-4">Predicted class</th>
                     <th className="py-3 pr-4">Confidence</th>
@@ -188,24 +188,24 @@ export default function HistoryPage() {
                     <th className="py-3">Report</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-leaf-100">
+                <tbody className="divide-y divide-leaf-100 dark:divide-white/10">
                   {filtered.map((item) => (
-                    <tr key={item.id} className="transition-colors hover:bg-leaf-50/60">
+                    <tr key={item.id} className="transition-colors hover:bg-leaf-50/60 dark:hover:bg-white/[0.03]">
                       <td
-                        className="max-w-[220px] truncate py-4 pr-4 font-medium text-leaf-900"
+                        className="max-w-[220px] truncate py-4 pr-4 font-medium text-leaf-900 dark:text-leaf-50"
                         title={item.image_filename || ''}
                       >
                         {item.image_filename || 'Unknown file'}
                       </td>
-                      <td className="py-4 pr-4 font-semibold text-leaf-900">
+                      <td className="py-4 pr-4 font-semibold text-leaf-900 dark:text-leaf-50">
                         {formatClassName(item.predicted_class)}
                       </td>
                       <td className="py-4 pr-4">
-                        <span className="rounded-full bg-leaf-100 px-3 py-1 text-xs font-semibold text-leaf-800">
+                        <span className="rounded-full bg-leaf-100 px-3 py-1 text-xs font-semibold text-leaf-800 dark:bg-leaf-900/50 dark:text-leaf-200">
                           {formatConfidence(item.confidence)}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap py-4 pr-4 text-xs text-slate-500">
+                      <td className="whitespace-nowrap py-4 pr-4 text-xs text-slate-500 dark:text-slate-400">
                         {formatTimestamp(item.created_at)}
                       </td>
                       <td className="py-4">
@@ -213,11 +213,11 @@ export default function HistoryPage() {
                           type="button"
                           onClick={() => handleDownload(item)}
                           disabled={downloadingId === item.id}
-                          className="inline-flex items-center gap-2 rounded-lg border border-leaf-200 bg-white px-3 py-2 text-xs font-semibold text-leaf-800 transition hover:bg-leaf-50 disabled:cursor-not-allowed disabled:opacity-60"
+                          className="inline-flex items-center gap-2 rounded-lg border border-leaf-200 bg-white px-3 py-2 text-xs font-semibold text-leaf-800 transition hover:bg-leaf-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-white/5 dark:text-leaf-100 dark:hover:bg-white/10"
                         >
                           {downloadingId === item.id ? (
                             <>
-                              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-leaf-200 border-t-leaf-600" aria-hidden="true" />
+                              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-leaf-200 border-t-leaf-600 dark:border-white/10 dark:border-t-leaf-400" aria-hidden="true" />
                               Preparing...
                             </>
                           ) : (

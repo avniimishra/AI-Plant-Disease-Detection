@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+﻿import { useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import DiseaseChatbot from '../components/DiseaseChatbot.jsx'
 import { formatClassName } from '../utils/predictions.js'
@@ -71,7 +71,7 @@ export default function AssistantPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <div className="rounded-3xl bg-gradient-to-br from-leaf-800 via-leaf-700 to-leaf-500 p-7 text-white shadow-sm sm:p-10">
+      <div className="rounded-3xl bg-gradient-to-br from-leaf-800 via-leaf-700 to-leaf-500 p-7 text-white shadow-sm sm:p-10 dark:from-[#16301f] dark:via-[#1d4a2d] dark:to-[#2d6a42]">
         <p className="text-xs font-semibold uppercase tracking-widest text-leaf-100">PlantGuard AI Assistant</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Disease Advisory Chatbot</h1>
         <p className="mt-2 max-w-2xl text-sm text-leaf-50 sm:text-base">
@@ -92,12 +92,12 @@ export default function AssistantPage() {
         </div>
 
         <aside className="space-y-5">
-          <section className="rounded-2xl border border-leaf-100 bg-white p-5 shadow-sm">
-            <h2 className="text-sm font-semibold text-leaf-900">Current context</h2>
-            <p className="mt-2 text-sm text-slate-600">
+          <section className="rounded-2xl border border-leaf-100 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#16241b]">
+            <h2 className="text-sm font-semibold text-leaf-900 dark:text-leaf-50">Current context</h2>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
               {selectedDisease ? (
                 <>
-                  Focused on <span className="font-semibold text-leaf-800">{selectedLabel}</span>.
+                  Focused on <span className="font-semibold text-leaf-800 dark:text-leaf-200">{selectedLabel}</span>.
                 </>
               ) : (
                 <>No disease selected. Pick one in the chat or ask a specific question.</>
@@ -117,27 +117,27 @@ export default function AssistantPage() {
             )}
           </section>
 
-          <section className="rounded-2xl border border-leaf-100 bg-white p-5 shadow-sm">
-            <h2 className="text-sm font-semibold text-leaf-900">Quick starter prompts</h2>
-            <p className="mt-1 text-xs text-slate-500">Click any prompt to send it straight to the assistant.</p>
+          <section className="rounded-2xl border border-leaf-100 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#16241b]">
+            <h2 className="text-sm font-semibold text-leaf-900 dark:text-leaf-50">Quick starter prompts</h2>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Click any prompt to send it straight to the assistant.</p>
             <div className="mt-3 flex flex-col gap-2">
               {QUICK_PROMPTS.map((p) => (
                 <button
                   key={p.label}
                   type="button"
                   onClick={() => handlePrompt(p.text)}
-                  className="rounded-xl border border-leaf-100 bg-leaf-50/60 px-3 py-2.5 text-left transition-colors hover:border-leaf-300 hover:bg-leaf-50"
+                  className="rounded-xl border border-leaf-100 bg-leaf-50/60 px-3 py-2.5 text-left transition-colors hover:border-leaf-300 hover:bg-leaf-50 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-leaf-700 dark:hover:bg-white/[0.06]"
                 >
-                  <span className="block text-xs font-semibold text-leaf-800">{p.label}</span>
-                  <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500">{p.text}</span>
+                  <span className="block text-xs font-semibold text-leaf-800 dark:text-leaf-200">{p.label}</span>
+                  <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">{p.text}</span>
                 </button>
               ))}
             </div>
           </section>
 
-          <section className="rounded-2xl border border-amber-100 bg-amber-50/60 p-5">
-            <h2 className="text-sm font-semibold text-amber-900">Safety note</h2>
-            <p className="mt-2 text-xs leading-relaxed text-amber-800">
+          <section className="rounded-2xl border border-amber-100 bg-amber-50/60 p-5 dark:border-amber-900/40 dark:bg-amber-950/20">
+            <h2 className="text-sm font-semibold text-amber-900 dark:text-amber-200">Safety note</h2>
+            <p className="mt-2 text-xs leading-relaxed text-amber-800 dark:text-amber-300/90">
               Recommendations are informational. Confirm the diagnosis in the field before acting. Always follow product
               labels and local regulations, and consult your local agricultural extension for crop-specific guidance.
             </p>

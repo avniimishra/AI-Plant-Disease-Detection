@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-leaf-50: #f2f9f3;
   --color-leaf-100: #e0f2e4;
@@ -27,6 +29,11 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+.dark body {
+  background-color: #0f1a13;
+  color: #e6f2e9;
+}
+
 /* Shared form and card utilities */
 .field-label {
   display: block;
@@ -34,6 +41,9 @@ body {
   font-size: 0.875rem;
   font-weight: 600;
   color: #2b4633;
+}
+.dark .field-label {
+  color: #cfe2d4;
 }
 
 .field-input {
@@ -45,7 +55,7 @@ body {
   font-size: 0.95rem;
   color: #1f3326;
   outline: none;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease, color 150ms ease;
 }
 
 .field-input::placeholder {
@@ -55,6 +65,18 @@ body {
 .field-input:focus {
   border-color: #3d9a58;
   box-shadow: 0 0 0 3px rgba(61, 154, 88, 0.16);
+}
+.dark .field-input {
+  border-color: #2f4a39;
+  background-color: #16241b;
+  color: #e6f2e9;
+}
+.dark .field-input::placeholder {
+  color: #7f9a88;
+}
+.dark .field-input:focus {
+  border-color: #60b679;
+  box-shadow: 0 0 0 3px rgba(96, 182, 121, 0.2);
 }
 
 .btn-primary {
@@ -96,10 +118,19 @@ body {
   font-size: 0.9rem;
   font-weight: 600;
   color: #2b4633;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .btn-secondary:hover {
   background-color: #f2f9f3;
   border-color: #96d1a6;
+}
+.dark .btn-secondary {
+  border-color: #2f4a39;
+  background-color: #16241b;
+  color: #dbeade;
+}
+.dark .btn-secondary:hover {
+  background-color: #1d3024;
+  border-color: #4f8a63;
 }
