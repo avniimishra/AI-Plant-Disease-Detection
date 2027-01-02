@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -10,16 +9,17 @@ from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 
+from backend.app.core.config import (
+    ACCESS_TOKEN_EXPIRE_MINUTES,
+    JWT_ALGORITHM,
+    JWT_SECRET_KEY,
+)
 from backend.app.db.database import get_db
 from backend.app.db.models import User
 
-# Load .env via database.py (imported above) before reading auth settings.
-SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-key-change-me-in-production")
-ALGORITHM = "HS256"
-try:
-    ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
-except ValueError:
-    ACCESS_TOKEN_EXPIRE_MINUTES = 30
+# Aliases kept for compatibility; values come from core.config (env-driven).
+SECRET_KEY = JWT_SECRET_KEY
+ALGORITHM = JWT_ALGORITHM
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 optional_oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)

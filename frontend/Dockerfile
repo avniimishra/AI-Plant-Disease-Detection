@@ -1,4 +1,4 @@
-﻿# Build stage
+# Build stage
 FROM node:20-alpine AS build
 WORKDIR /app
 
@@ -8,8 +8,8 @@ RUN npm ci
 COPY frontend/ ./
 
 # Allow API base URL to be set at build time (defaults to localhost:8000 for local compose)
-ARG VITE_API_BASE_URL=http://localhost:8000
-ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
+ARG VITE_API_URL=http://localhost:8000
+ENV VITE_API_URL=${VITE_API_URL}
 
 RUN npm run build
 

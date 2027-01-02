@@ -1,7 +1,8 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,7 @@ from PIL import Image
 if __package__ is None or __package__ == "":
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
+from backend.app.core.config import resolve_model_path
 from backend.app.ml.dataset import build_transforms
 from backend.app.ml.model import DEFAULT_MODEL_NAME, build_model
 
@@ -27,7 +29,8 @@ def default_models_dir() -> Path:
 
 
 def default_checkpoint_path() -> Path:
-    return default_models_dir() / "mobilenetv3_plant_disease.pth"
+    """Default checkpoint path (honors the MODEL_PATH environment variable)."""
+    return resolve_model_path(os.getenv("MODEL_PATH"))
 
 
 def default_class_labels_path() -> Path:

@@ -1,6 +1,6 @@
 # PlantGuard AI Frontend
 
-React + Vite frontend for AI Plant Disease Detection, styled with Tailwind CSS v4.
+React 19 + Vite frontend for PlantGuard AI, styled with Tailwind CSS v4.
 
 ## Setup
 
@@ -11,8 +11,10 @@ cp .env.example .env   # optional: override the API base URL
 npm run dev
 ```
 
-By default, the app calls the FastAPI backend at `http://127.0.0.1:8000`. Set
-`VITE_API_BASE_URL` in `frontend/.env` to point at another backend.
+The app calls the FastAPI backend at `http://127.0.0.1:8000` by default. Set
+`VITE_API_URL` in `frontend/.env` to point at another backend (see `.env.example`,
+which uses `http://localhost:8000`). Vite embeds `VITE_*` variables at build time,
+so restart `npm run dev` or rebuild after changing `.env`.
 
 ## Available scripts
 
@@ -23,6 +25,9 @@ By default, the app calls the FastAPI backend at `http://127.0.0.1:8000`. Set
 
 ## Routes
 
-- `/login`, `/register` — authentication (JWT stored in `localStorage`)
-- `/dashboard` — protected landing page with leaf image upload, preview, and `POST /predict` results
-- `/history` — protected prediction history page (`GET /predictions`)
+- `/login`, `/register` — public JWT authentication (token stored in `localStorage`)
+- `/dashboard` — protected dashboard: leaf image upload (`POST /predict`), summary stats, Top-3 pie chart (`recharts`), and PDF report download
+- `/assistant` — protected RAG advisory & conversational chatbot (`POST /advisory`, `POST /chat`)
+- `/history` — protected scan history (`GET /predictions`) with filtering and PDF report download (`GET /predictions/{id}/report`)
+
+Dark mode is toggled from the navbar and persisted via `ThemeContext`.

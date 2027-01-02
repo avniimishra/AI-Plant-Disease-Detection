@@ -1,18 +1,18 @@
-﻿services:
+services:
   db:
     image: postgres:16-alpine
     container_name: plantguard-db
     restart: unless-stopped
     environment:
-      POSTGRES_DB: plant_disease_db
-      POSTGRES_USER: plantguard
-      POSTGRES_PASSWORD: plantguard
+      POSTGRES_DB: ${POSTGRES_DB:-plant_disease_db}
+      POSTGRES_USER: ${POSTGRES_USER:-plantguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-plantguard}
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U plantguard -d plant_disease_db"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -27,22 +27,31 @@
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://plantguard:plantguard@db:5432/plant_disease_db
-      SECRET_KEY: ${SECRET_KEY:-change-me-in-production}
-      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
       APP_ENV: ${APP_ENV:-production}
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-plantguard}:${POSTGRES_PASSWORD:-plantguard}@db:5432/${POSTGRES_DB:-plant_disease_db}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-secret-key-change-me-in-production}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      MODEL_PATH: /app/models_saved/mobilenetv3_plant_disease.pth
+      MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-10}
     ports:
       - "8000:8000"
     volumes:
-      # Mount model artifacts so the image stays small and models can be swapped without rebuild.
+      # Mount model artifacts read-only so weights can be swapped without rebuilding.
       - ./models_saved:/app/models_saved:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
 
   frontend:
     build:
       context: .
       dockerfile: frontend/Dockerfile
       args:
-        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
     container_name: plantguard-frontend
     restart: unless-stopped
     depends_on:

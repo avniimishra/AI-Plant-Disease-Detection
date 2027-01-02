@@ -1,12 +1,35 @@
+# Python environments & caches
 .venv/
 venv/
+env/
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment files (never commit real secrets; keep templates)
 .env
+.env.*
+!.env.example
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Datasets (kept locally, never committed)
 data/raw/
 data/processed/
+
+# Model weight artifacts
 models_saved/*.pt
 models_saved/*.pth
 models_saved/*.onnx
+
+# Frontend dependencies & build output
 node_modules/
+dist/
+
+# OS / editor files
 .DS_Store

@@ -3,8 +3,11 @@ import axios from 'axios'
 export const TOKEN_KEY = 'plantguard_token'
 export const USER_KEY = 'plantguard_user'
 
+const baseURL =
+  import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
+
 const client = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000',
+  baseURL: baseURL.replace(/\/+$/, ''),
   headers: {
     'Content-Type': 'application/json',
   },

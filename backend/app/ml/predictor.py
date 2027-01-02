@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,7 @@ from torchvision import transforms
 if __package__ is None or __package__ == "":
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
+from backend.app.core.config import resolve_model_path
 from backend.app.ml.model import DEFAULT_MODEL_NAME, build_model
 
 # Preprocessing constants (must match training/evaluation).
@@ -33,7 +35,8 @@ def default_models_dir() -> Path:
 
 
 def default_checkpoint_path() -> Path:
-    return default_models_dir() / "mobilenetv3_plant_disease.pth"
+    """Default checkpoint path (honors the MODEL_PATH environment variable)."""
+    return resolve_model_path(os.getenv("MODEL_PATH"))
 
 
 def default_class_labels_path() -> Path:
@@ -98,25 +101,25 @@ class PlantDiseasePredictor:
         self.class_labels_path = Path(class_labels_path) if class_labels_path is not None else default_class_labels_path()
         self.device = torch.device(device) if device is not None else torch.device("cpu")
 
-        self.class_labels = self._load_labels()
-        self.model = self._load_model()
+        checkpoint = self._load_checkpoint()
+        self.class_labels = self._resolve_labels(checkpoint)
+        self.model = self._load_model(checkpoint)
         self.transform = build_inference_transform()
 
-    def _load_labels(self) -> dict[str, str]:
-        labels = load_class_labels(self.class_labels_path)
-        # If the checkpoint exists and embeds labels, prefer them for model/label sync.
-        if self.checkpoint_path.exists():
-            checkpoint = torch.load(self.checkpoint_path, map_location="cpu")
-            if isinstance(checkpoint, dict) and isinstance(checkpoint.get("class_indices"), dict):
-                labels = {str(k): str(v) for k, v in checkpoint["class_indices"].items()}
-        return labels
-
-    def _load_model(self) -> torch.nn.Module:
+    def _load_checkpoint(self) -> Any:
+        """Load the checkpoint file once using safe (weights-only) unpickling."""
         if not self.checkpoint_path.exists():
             raise FileNotFoundError(f"Model checkpoint not found: {self.checkpoint_path}")
+        return torch.load(self.checkpoint_path, map_location="cpu", weights_only=True)
 
-        checkpoint = torch.load(self.checkpoint_path, map_location=self.device)
+    def _resolve_labels(self, checkpoint: Any) -> dict[str, str]:
+        labels = load_class_labels(self.class_labels_path)
+        # If the checkpoint embeds labels, prefer them for model/label sync.
+        if isinstance(checkpoint, dict) and isinstance(checkpoint.get("class_indices"), dict):
+            labels = {str(k): str(v) for k, v in checkpoint["class_indices"].items()}
+        return labels
 
+    def _load_model(self, checkpoint: Any) -> torch.nn.Module:
         num_classes = len(self.class_labels)
         if isinstance(checkpoint, dict) and checkpoint.get("num_classes") is not None:
             num_classes = int(checkpoint["num_classes"])
@@ -220,7 +223,7 @@ def parse_args() -> argparse.Namespace:
         "--checkpoint",
         type=str,
         default=None,
-        help="Path to model checkpoint (.pth). Defaults to models_saved/mobilenetv3_plant_disease.pth.",
+        help="Path to model checkpoint (.pth). Defaults to MODEL_PATH or models_saved/mobilenetv3_plant_disease.pth.",
     )
     parser.add_argument(
         "--class-labels",

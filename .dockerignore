@@ -1,0 +1,38 @@
+# VCS & IDE metadata
+.git/
+.gitignore
+.vscode/
+.idea/
+
+# Python virtualenvs, caches, and local databases
+.venv/
+venv/
+**/__pycache__/
+**/.pytest_cache/
+**/.mypy_cache/
+*.pyc
+*.db
+*.sqlite
+*.sqlite3
+
+# Secrets: never copy .env files into Docker images
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+
+# Datasets are not needed to run the API (weights live in models_saved/)
+data/raw/
+data/processed/
+notebooks/
+
+# Frontend build artifacts (rebuilt inside the frontend image)
+frontend/node_modules/
+frontend/dist/
+node_modules/
+
+# Docker files themselves are not needed in the build context
+**/Dockerfile
+**/.dockerignore
+docker-compose.yml
